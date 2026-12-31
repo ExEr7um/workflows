@@ -1,0 +1,24 @@
+name: Публикация расширения VSCode
+description: Публикует расширение в VSCode Marketplace и Open VSX через Trusted Publishing
+
+# Это composite action, а не workflow: VSCode Marketplace сверяет файл, которому принадлежит job,
+# и отклоняет публикацию из workflow другого репозитория
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v7
+
+    - name: Настройка Bun
+      uses: oven-sh/setup-bun@v2
+
+    - name: Установка зависимостей
+      shell: bash
+      run: bun install
+
+    - name: Публикация в VSCode Marketplace
+      shell: bash
+      run: bun run publish:vsce
+
+    - name: Публикация в Open VSX
+      shell: bash
+      run: bun run publish:ovsx

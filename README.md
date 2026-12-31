@@ -2,7 +2,7 @@
 
 ![GitHub release (latest SemVer)](https://img.shields.io/github/v/release/exer7um/workflows?color=%232563EB&label=%D0%A0%D0%B5%D0%BB%D0%B8%D0%B7)
 
-Репозиторий с переиспользуемыми `workflows`.
+Репозиторий с переиспользуемыми `workflows` и `actions`.
 
 ## Использование
 
@@ -39,7 +39,56 @@ jobs:
       runner: self-hosted
 ```
 
-`publish-npm` и `publish-vscode` всегда выполняются на GitHub-hosted раннере: Trusted Publishing в npm не поддерживает self-hosted раннеры, а публичным репозиториям, из которых публикуются расширения, self-hosted раннеры давать небезопасно.
+`publish-npm` всегда выполняется на GitHub-hosted раннере: Trusted Publishing в npm не поддерживает self-hosted раннеры. `publish-vscode` подключается как шаг, поэтому раннер задает `runs-on` в вызывающем репозитории. Для него тоже указываем `ubuntu-latest`: публичным репозиториям, из которых публикуются расширения, self-hosted раннеры давать небезопасно.
+
+### Публикация расширений VSCode
+
+`publish-vscode` публикует расширение в VSCode Marketplace и Open VSX через Trusted Publishing, без токенов и секретов. Это composite action, а не `workflow`: VSCode Marketplace сверяет файл, которому принадлежит `job`, поэтому `job` должна быть описана в репозитории расширения. Например, в `.github/workflows/publish.yml`:
+
+```yml
+name: Публикация
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+
+jobs:
+  publish:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: ExEr7um/workflows/.github/actions/publish-vscode@v0.14.0
+```
+
+Action сам скачивает репозиторий, настраивает Bun и устанавливает зависимости. Сначала расширение публикуется в VSCode Marketplace, затем в Open VSX. Если первая публикация упала, вторая не запускается.
+
+#### Скрипты
+
+В корневом `package.json` расширения нужны скрипты `publish:vsce` и `publish:ovsx`:
+
+```json
+{
+  "scripts": {
+    "publish:ovsx": "ovsx publish --trusted-publishing --skip-duplicate",
+    "publish:vsce": "vsce publish --oidc --skip-duplicate"
+  }
+}
+```
+
+- Нужны `@vscode/vsce` от `4.0.0` и `ovsx` от `1.1.0`.
+- С `--skip-duplicate` упавшую `job` можно перезапустить: уже опубликованная версия пропускается. Например, если VSCode Marketplace принял версию, а Open VSX упал.
+- Переменные `VSCE_PAT` и `OVSX_PAT` передавать нельзя: `vsce` с ними падает, а `ovsx` публикует по токену вместо Trusted Publishing.
+
+#### Настройка маркетплейсов
+
+В обоих маркетплейсах указываем владельца и название репозитория расширения, а также имя файла, который вызывает action, без пути: `publish.yml`. Если файл переименован, настройки нужно обновить. Окружение оставляем пустым, если в `job` не задан `environment`.
+
+- **VSCode Marketplace**: на [странице управления](https://marketplace.visualstudio.com/manage) открываем издателя, затем `Trusted Publishing` → `Create`. Подробнее в [документации VSCode](https://code.visualstudio.com/api/working-with-extensions/publishing-extension).
+- **Open VSX**: в [настройках](https://open-vsx.org/user-settings/trusted-publishers) открываем `Trusted Publishers` и выбираем namespace. Нужно быть его владельцем, а первую версию расширения опубликовать по токену: для несуществующего расширения настройка недоступна. Подробнее в [документации Open VSX](https://github.com/eclipse-openvsx/openvsx/wiki/Trusted-Publishing).
 
 ## Создание новых `workflow`
 
