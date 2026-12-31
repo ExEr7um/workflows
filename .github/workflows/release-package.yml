@@ -16,6 +16,7 @@ on:
 jobs:
   changelog:
     name: Релиз проекта
-    uses: ExEr7um/workflows/.github/workflows/changelog.yml@main
+    uses: ExEr7um/workflows/.github/workflows/git-cliff.yml@main
     with:
       updateType: ${{ inputs.updateType }}
+      versionCommand: npm pkg set version="${VERSION#v}"
