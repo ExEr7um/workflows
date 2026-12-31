@@ -12,7 +12,6 @@ runs:
       uses: oven-sh/setup-bun@v2
 
     - name: Установка зависимостей
-      id: install
       shell: bash
       run: bun install
 
@@ -21,7 +20,5 @@ runs:
       run: bun run publish:vsce
 
     - name: Публикация в Open VSX
-      # Публикуем, даже если VSCode Marketplace упал, но не без установленных зависимостей
-      if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       shell: bash
       run: bun run publish:ovsx
